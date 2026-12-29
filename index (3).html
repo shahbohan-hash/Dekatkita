@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DekatKita</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+html,body{height:100%;margin:0;font:16px system-ui,sans-serif}
+body{display:flex;flex-direction:column;background:#fff;color:#12302e}
+#map{flex:1}
+footer{padding:12px;display:flex;flex-wrap:wrap;gap:8px}
+p{width:100%;margin:0}
+button{flex:1;padding:14px;border:0;border-radius:12px;background:#0b7a75;color:#fff;font:600 16px system-ui}
+button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<footer>
+<p id="msg" role="status">Tekan Mula untuk melihat lokasi anda.</p>
+<button id="go">Mula</button>
+<button id="send" disabled>Kongsi lokasi</button>
+</footer>
+<script>
+const $=id=>document.getElementById(id);
+const map=L.map('map').setView([3.139,101.6869],11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+let watch=null,pos=null,dot,ring;
+
+function stop(){
+  navigator.geolocation.clearWatch(watch);
+  watch=null;
+  $('go').textContent='Mula';
+}
+
+$('go').onclick=()=>{
+  if(!navigator.geolocation){$('msg').textContent='Pelayar ini tidak menyokong GPS.';return}
+  if(watch!==null){stop();$('msg').textContent='Penjejakan dihentikan.';return}
+  $('go').textContent='Berhenti';
+  $('msg').textContent='Mencari lokasi…';
+  let first=true;
+  watch=navigator.geolocation.watchPosition(p=>{
+    const {latitude:a,longitude:o,accuracy:c}=p.coords, ll=[a,o];
+    pos=ll;
+    if(!dot){
+      ring=L.circle(ll,{radius:c,color:'#0b7a75',weight:1}).addTo(map);
+      dot=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#0b7a75',fillOpacity:1}).addTo(map);
+    }
+    dot.setLatLng(ll);ring.setLatLng(ll).setRadius(c);
+    if(first){map.setView(ll,17);first=false}else map.panTo(ll);
+    $('msg').textContent='Ketepatan lebih kurang '+Math.round(c)+' meter';
+    $('send').disabled=false;
+  },e=>{
+    stop();
+    $('msg').textContent=e.code===1?'Benarkan akses lokasi dalam tetapan pelayar.':'Lokasi tidak dapat dibaca. Cuba di kawasan terbuka.';
+  },{enableHighAccuracy:true});
+};
+
+$('send').onclick=async()=>{
+  const url='https://www.google.com/maps?q='+pos[0]+','+pos[1];
+  try{
+    if(navigator.share) await navigator.share({title:'Lokasi saya',url});
+    else{await navigator.clipboard.writeText(url);$('msg').textContent='Pautan lokasi disalin.'}
+  }catch(e){}
+};
+</script>
+</body>
+</html>
